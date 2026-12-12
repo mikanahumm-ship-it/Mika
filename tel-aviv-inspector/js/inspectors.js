@@ -21,7 +21,7 @@ class Inspector {
     Object.assign(this, def); this.idx = idx;
     this.root = new THREE.Group(); scene.add(this.root);
     this.seg = makeSegway(); this.root.add(this.seg.g);
-    this.p = makePerson({ shirt: 0x8fc1ea, pants: 0x26324f, cap: 0x1f2a44, female: def.g === 'f', hair: 0x2a1d16, shoes: 0x111111, sleeves: 'short', belly: def.pers === 'veteran' });
+    this.p = makePerson({ shirt: 0x2f5fb3, pants: 0x1f2a44, cap: 0x1f2a44, female: def.g === 'f', hair: 0x2a1d16, shoes: 0x111111, sleeves: 'short', belly: def.pers === 'veteran' });
     bx(this.p.hips, 0.5, 0.42, 0.44, 0, 0.5, 0, 0x1f3a7a);
     bx(this.p.hips, 0.52, 0.06, 0.46, 0, 0.42, 0, 0xf3c341);
     const tag = signMesh('פיקוח', 0.42, 0.14, { w: 256, h: 84, bg: '#1f3a7a', fg: '#f3c341', size: 60 });
@@ -129,9 +129,11 @@ class Inspector {
     this.root.rotation.y = this.heading;
     this.seg.g.rotation.x = clamp(this.v * 0.02, 0, 0.18);
     for (const w of this.seg.wheels) w.rotation.x += this.v * dt / 0.2;
-    if (this.state === 'talk') { poseIdle(this.p, t); poseTalk(this.p, t, 0.8 + GAME.dlgAnger * 0.01); }
+    if (this.animOverride && this.p.rig) { resetPose(this.p); rigPlay(this.p, this.animOverride); if (this.talkOverride) this.p.over.talk = this.talkOverride; }
+    else if (this.state === 'talk') { poseIdle(this.p, t); poseTalk(this.p, t, 0.8 + GAME.dlgAnger * 0.01); }
     else {
       const p = this.p; resetPose(p);
+      if (p.rig) { poseIdle(p, t); p.over.arms = this.state === 'call' ? 0 : 0.8; if (this.state === 'call') p.over.wave = 1; if (this.state === 'chase' && dP < 4) p.over.arms = 1.3; }
       p.armL.rotation.x = -0.55; p.armR.rotation.x = -0.55; p.elbowL.rotation.x = -0.5; p.elbowR.rotation.x = -0.5;
       p.chest.rotation.x = clamp(this.v * 0.02, 0, 0.2);
       if (this.state === 'call') { p.armR.rotation.x = -2.6; p.elbowR.rotation.x = 0; p.armR.rotation.z = 0.3 + Math.sin(t * 12) * 0.2; }

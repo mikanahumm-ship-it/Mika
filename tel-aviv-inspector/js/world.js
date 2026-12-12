@@ -53,7 +53,7 @@ function areaName(x, z) {
 }
 
 const WORLD = {
-  buildings: [], circles: [], intersections: [], shops: [], bikeShop: null, police: null, bins: [], protest: null,
+  buildings: [], circles: [], intersections: [], shops: [], bikeShop: null, police: null, bins: [], protest: null, parked: [],
   grid: new Map(), dyn: new THREE.Group(), animated: [],
 };
 scene.add(WORLD.dyn);
@@ -287,6 +287,14 @@ function buildWorld() {
   const PARK_COL = [0xe2463b, 0xf4f4f6, 0x2b5fd9, 0x9fd3e8, 0x30323a, 0xc9c9cf, 0x8fbf5a, 0xd94f8a, 0xf6d02f, 0x7a7f8c, 0xffffff, 0x1d2840];
   const fill = LOW ? 0.38 : 0.55;
   function parkedCar(x, z, alongZ) {
+    if (typeof RIG !== 'undefined' && RIG.cars.sedan) {
+      const name = pick(['sedan', 'suv', 'van', 'hatchback_sports', 'sedan', 'suv', 'delivery_van', 'taxi'].filter((n) => RIG.cars[n]));
+      const C = RIG.cars[name], ry = (alongZ ? (rng() < 0.5 ? 0 : Math.PI) : (rng() < 0.5 ? Math.PI / 2 : -Math.PI / 2)) + rand(-0.03, 0.03);
+      WORLD.parked.push({ name, x, z, ry });
+      const hl = C.len / 2, hw = C.wid / 2 + 0.05;
+      if (alongZ) addBox(x - hw, z - hl, x + hw, z + hl, 1.5, 'low'); else addBox(x - hl, z - hw, x + hl, z + hw, 1.5, 'low');
+      return;
+    }
     const c = PARK_COL[Math.floor(rng() * PARK_COL.length)], W = 1.8, L = rand(3.9, 4.4);
     const bxx = (w, h, d, ox, oy, oz, col) => alongZ ? SB.box(w, h, d, x + ox, oy, z + oz, col) : SB.box(d, h, w, x + oz, oy, z + ox, col);
     const flip = rng() < 0.5 ? 1 : -1;
@@ -545,7 +553,7 @@ function buildWorld() {
     const ice = signMesh('קרח', 1.6, 0.6, { w: 320, h: 120, bg: '#ffffff', fg: '#2b58c9', size: 90, weight: 900 });
     ice.position.set(kx + 2.86, 0.55, kz + 3.4); ice.rotation.y = Math.PI / 2; WORLD.dyn.add(ice);
     WORLD.kiosk = { x: kx + 3.3, z: kz + 3.2 };
-    SB.box(0.8, 0.05, 0.6, kx + 3.4, 0.75, kz + 6.6, 0x8b5a2b); SB.box(0.1, 0.72, 0.1, kx + 3.4, 0.37, kz + 6.6, 0xffffff);
+    SB.box(0.8, 0.05, 0.6, kx + 0.4, 0.75 + 0.16, kz + 7.6, 0x8b5a2b); SB.box(0.1, 0.72, 0.1, kx + 0.4, 0.37 + 0.16, kz + 7.6, 0xffffff);
   }
 
   /* ---------- protest tents on Rothschild (housing protest) ---------- */
@@ -613,6 +621,14 @@ function buildWorld() {
   }
 
   SB.build(scene); GB.build(scene); FB.forEach((f) => f.build(scene)); buildSigns(scene);
+  // parked cars: one instanced mesh per car model
+  const byName = {}; for (const c of WORLD.parked) (byName[c.name] = byName[c.name] || []).push(c);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), pv = new THREE.Vector3();
+  for (const n in byName) {
+    const list = byName[n], C = RIG.cars[n], im = new THREE.InstancedMesh(C.geo, C.mat, list.length);
+    list.forEach((c, i) => { q.setFromAxisAngle(up, c.ry + CAR_FLIP); m4.compose(pv.set(c.x, 0, c.z), q, one); im.setMatrixAt(i, m4); });
+    im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im);
+  }
   for (const k in G) G[k].build(scene);
 }
 

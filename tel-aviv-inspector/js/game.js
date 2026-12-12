@@ -112,12 +112,14 @@ function buildPlayerModel() {
   const veh = SAVE.vehicle === 'ebike' ? makeEbike(accent) : makeScooter(accent);
   tilt.add(veh.g);
   const f = SAVE.gender === 'f';
-  const rider = makePerson({ female: f, skin: 0xd8a27c, shirt: f ? 0xf3c341 : 0xf3c341, pants: 0xf3f1ec, hair: 0x2a1d16, shoes: 0x1b1b1b, chain: !f, sleeves: 'short' });
+  const rider = makePerson({ female: f, skin: 0xd8a27c, shirt: f ? 0xf3c341 : 0xf3c341, pants: 0xf3f1ec, hair: 0x2a1d16, shoes: 0x1b1b1b, chain: !f, sleeves: 'short', helmet: 0x1b1d2a });
   // helmet (be safe, kids)
+  if (!rider.rig) {
   const helm = new THREE.Mesh(new THREE.SphereGeometry(0.185, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), MAT(0x1b1d2a)); helm.position.y = 0.03; helm.castShadow = true; rider.head.add(helm);
   const visor = bx(rider.head, 0.26, 0.05, 0.08, 0, 0.0, 0.16, 0xf3c341, { metalness: 0.4, roughness: 0.3 }); visor.rotation.x = 0.3;
+  }
   // delivery bag
-  PLAYER.bag = bx(rider.chest, 0.46, 0.46, 0.32, 0, -0.05, -0.32, 0x1f9b6b); PLAYER.bag.visible = false;
+  PLAYER.bag = chestProp(rider, 0.44, 0.44, 0.32, 0, 0.05, -0.3, 0x1f9b6b); PLAYER.bag.visible = false;
   rider.root.position.set(0, veh.riderY, veh.riderZ); tilt.add(rider.root);
   veh.plate.visible = SAVE.plate;
   Object.assign(PLAYER, { root, tilt, veh, rider });
@@ -212,6 +214,8 @@ function updatePlayer(dt, t) {
   if (P.veh.pose === 'bike') poseBike(P.rider, t, P.cad, sp, boosting); else poseScooter(P.rider, P.lean, t, sp, boosting);
   if (sp < 0.3 && GAME.mode === 'play' && P.veh.pose === 'scooter') { P.rider.legR.rotation.x = 0.1; P.rider.kneeR.rotation.x = 0.05; P.rider.legR.rotation.z = 0.25; }
   else P.rider.legR.rotation.z = 0;
+  if (P.rider.rig && P.talk) { P.rider.over.arms = 0; P.rider.over.talk = P.talk; }
+  if (P.rider.rig && GAME.mode === 'dialogue') { P.rider.over.arms = 0; P.rider.over.talk = D ? 0.7 : 0; }
   if (GAME.mode === 'dialogue') { P.rider.head.rotation.y = 0.6; if (D) { P.rider.armL.rotation.x = -0.6 - Math.abs(Math.sin(t * 3)) * 0.4; P.rider.elbowL.rotation.x = -1.1; } }
   P.boosting = boosting;
   SFX.motor(sp, GAME.mode === 'play' && P.active);
@@ -618,12 +622,14 @@ function frame(now) {
   const fp = PLAYER.root ? PLAYER.pos : CAM.look;
   sun.position.set(Math.round(fp.x) + SUN_OFF.x, SUN_OFF.y, Math.round(fp.z) + SUN_OFF.z); sun.target.position.set(Math.round(fp.x), 0, Math.round(fp.z));
   if (GAME.mode !== 'title' && GAME.mode !== 'legal') { updateHud(dt); drawMinimap(); }
+  rigTick(GAME.mode === 'pause' || GAME.mode === 'shop' ? 0 : dt, t);
   updateBubbles(running ? dt : 0);
-  renderer.render(scene, camera);
+  renderFrame();
 }
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (GFX.composer) { GFX.composer.setSize(w, h); }
   const mm = $('#minimap'), s = Math.round((w < 600 ? 104 : 150) * Math.min(2, devicePixelRatio || 1));
   mm.width = s; mm.height = s;
 }
@@ -632,6 +638,8 @@ addEventListener('resize', resize);
 async function boot() {
   loadGame(); window.PLAYER_G = SAVE.gender;
   try { await Promise.race([Promise.all([document.fonts.load('800 64px Rubik'), document.fonts.load('400 20px "Secular One"')]), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { }
+  if (window.ASSETS) initAssets();
+  setupComposer();
   buildWorld();
   spawnTraffic(); spawnExtras(); spawnInspectors();
   buildMinimap();

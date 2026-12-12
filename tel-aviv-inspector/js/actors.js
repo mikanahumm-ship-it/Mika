@@ -36,6 +36,7 @@ function pm(geo, color, parent, x, y, z) {
 
 function makePerson(o) {
   o = Object.assign({ skin: pick(SKINS), shirt: pick(SHIRTS), pants: pick(PANTS), shoes: 0x2a2a2a, hair: pick(HAIRS), hairStyle: 'short', cap: null, chain: false, female: false, shirtless: false, belly: false, sleeves: 'short', scale: 1 }, o);
+  if (typeof RIG !== 'undefined' && RIG.human) return makeRigPerson(o);
   const mk = () => new StaticBuilder({ single: true, cast: true });
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const hips = new THREE.Group(); hips.position.y = 0.95; body.add(hips);
@@ -87,11 +88,13 @@ function makePerson(o) {
 }
 
 function resetPose(p) {
+  if (p.rig) { p.over.arms = 0; p.over.cuffed = 0; p.over.talk = 0; p.over.wave = 0; p.body.rotation.set(0, 0, 0); p.body.position.set(0, 0, 0); return; }
   for (const k of ['armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR', 'head', 'chest']) p[k].rotation.set(0, 0, 0);
   p.body.rotation.set(0, 0, 0); p.body.position.set(0, 0, 0); p.hips.rotation.set(0, 0, 0);
   p.armL.rotation.z = -0.08; p.armR.rotation.z = 0.08;
 }
 function poseWalk(p, speed, dt) {
+  if (p.rig) { if (speed > 2.3) rigPlay(p, 'run', speed / 3.4); else if (speed > 0.05) rigPlay(p, 'walk', speed / 1.25); else rigPlay(p, 'idle'); return; }
   p.phase += dt * (2.2 + speed * 3.0);
   const s = Math.sin(p.phase), amp = Math.min(0.75, 0.2 + speed * 0.26);
   p.legL.rotation.x = s * amp; p.legR.rotation.x = -s * amp;
@@ -103,12 +106,14 @@ function poseWalk(p, speed, dt) {
   p.chest.rotation.x = speed > 2.2 ? 0.15 : 0;
 }
 function poseIdle(p, t) {
+  if (p.rig) { rigPlay(p, 'idle'); return; }
   p.legL.rotation.x = 0; p.legR.rotation.x = 0; p.kneeL.rotation.x = 0; p.kneeR.rotation.x = 0;
   p.armL.rotation.x = Math.sin(t * 1.3 + p.phase) * 0.05; p.armR.rotation.x = -Math.sin(t * 1.3 + p.phase) * 0.05;
   p.elbowL.rotation.x = -0.15; p.elbowR.rotation.x = -0.15; p.armL.rotation.z = -0.1; p.armR.rotation.z = 0.1;
   p.chest.rotation.x = Math.sin(t * 1.1 + p.phase) * 0.02; p.body.position.y = 0;
 }
 function poseSit(p, t) {
+  if (p.rig) { rigPlay(p, 'sit'); return; }
   p.body.position.y = -0.47;
   p.legL.rotation.x = -1.5; p.legR.rotation.x = -1.45; p.kneeL.rotation.x = 1.45; p.kneeR.rotation.x = 1.5;
   p.legL.rotation.z = -0.12; p.legR.rotation.z = 0.12;
@@ -117,6 +122,7 @@ function poseSit(p, t) {
   p.chest.rotation.x = -0.08;
 }
 function poseTalk(p, t, intensity) {
+  if (p.rig) { p.over.talk = clamp(intensity || 1, 0, 1.3); return; }
   intensity = intensity || 1;
   p.armL.rotation.x = -0.5 - Math.abs(Math.sin(t * 3.1)) * 0.6 * intensity; p.elbowL.rotation.x = -0.9 - Math.sin(t * 4.3) * 0.3;
   p.armR.rotation.x = -0.3 - Math.abs(Math.sin(t * 2.3 + 1)) * 0.5 * intensity; p.elbowR.rotation.x = -0.8;
@@ -125,6 +131,7 @@ function poseTalk(p, t, intensity) {
   p.chest.rotation.y = Math.sin(t * 1.7) * 0.08;
 }
 function poseScooter(p, lean, t, speed, boosting) {
+  if (p.rig) { rigPlay(p, 'idle', 0.6); p.over.arms = 1; return; }
   p.legL.rotation.x = -0.18; p.kneeL.rotation.x = 0.28; p.legR.rotation.x = 0.28; p.kneeR.rotation.x = 0.32;
   p.armL.rotation.x = -0.65; p.armR.rotation.x = -0.65; p.elbowL.rotation.x = -0.45; p.elbowR.rotation.x = -0.45;
   p.armL.rotation.z = 0.12; p.armR.rotation.z = -0.12;
@@ -133,6 +140,7 @@ function poseScooter(p, lean, t, speed, boosting) {
   p.head.rotation.x = -0.1 - (boosting ? 0.15 : 0);
 }
 function poseBike(p, t, cad, speed, boosting) {
+  if (p.rig) { rigPlay(p, 'sit', 0.6); p.model.position.set(0, 0.66, 0.23); p.over.arms = 1; return; }
   p.body.position.y = -0.02;
   p.legL.rotation.x = -0.95 + Math.sin(cad) * 0.42; p.kneeL.rotation.x = 1.2 + Math.cos(cad) * 0.38;
   p.legR.rotation.x = -0.95 - Math.sin(cad) * 0.42; p.kneeR.rotation.x = 1.2 - Math.cos(cad) * 0.38;
@@ -142,6 +150,7 @@ function poseBike(p, t, cad, speed, boosting) {
   p.head.rotation.x = -0.35;
 }
 function poseCuffed(p) { // hands behind the back
+  if (p.rig) { p.over.cuffed = 1; return; }
   p.armL.rotation.x = 0.5; p.armR.rotation.x = 0.5; p.armL.rotation.z = 0.25; p.armR.rotation.z = -0.25; p.elbowL.rotation.x = -0.6; p.elbowR.rotation.x = -0.6;
   p.head.rotation.x = 0.2;
 }
@@ -195,6 +204,18 @@ function makeSegway() {
   return { g, wheels: [w1, w2] };
 }
 function makeCarMesh(kind, color) {
+  if (typeof RIG !== 'undefined' && RIG.cars.sedan && kind !== 'bus') {
+    const name = kind === 'taxi' ? 'taxi' : kind === 'police' ? 'police_car' : Math.random() < 0.05 && RIG.cars.ambulance ? 'ambulance' : pick(['sedan', 'suv', 'van', 'hatchback_sports', 'delivery_van', 'sedan', 'suv', 'sedan'].filter((n) => RIG.cars[n]));
+    const C = RIG.cars[name], g = new THREE.Group(), m = carMesh(name); m.rotation.y = CAR_FLIP; g.add(m);
+    let lights = null;
+    if (kind === 'police') {
+      const red = new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false }), blue = new THREE.MeshBasicMaterial({ color: 0x2a6bff, toneMapped: false }), off = MAT(0x444444);
+      const a = new THREE.Mesh(GEO.box, red); a.scale.set(0.45, 0.14, 0.26); a.position.set(-0.3, C.h + 0.03, -0.2); g.add(a);
+      const b = new THREE.Mesh(GEO.box, blue); b.scale.set(0.45, 0.14, 0.26); b.position.set(0.3, C.h + 0.03, -0.2); g.add(b);
+      lights = { a, b, red, blue, off };
+    }
+    return { g, len: C.len, wid: C.wid + 0.1, lights };
+  }
   const g = new THREE.Group(), M = new StaticBuilder({ single: true, cast: true });
   const bx = (_g, w, h, d, x, y, z, c) => M.box(w, h, d, x, y, z, c);
   const wheel = (_g, geo, x, y, z) => { M.add(geo, 0x1d1e22, x, y, z, 1, 1, 1, 0, 0, Math.PI / 2); return { scale: { set() {} } }; };
@@ -312,7 +333,7 @@ class Rider {
     const sc = makeScooter(pick([0x1f9b6b, 0x2b9bd9, 0xf26a1d])); this.root.add(sc.g); this.veh = sc;
     this.p = makePerson({ shirt: pick([0x2b9bd9, 0x1f9b6b, 0xf26a1d]), cap: pick([0x2b9bd9, 0x1f9b6b, null]) });
     this.p.root.position.set(0, sc.riderY, sc.riderZ); this.root.add(this.p.root);
-    bx(this.p.chest, 0.5, 0.5, 0.36, 0, 0.0, -0.34, pick([0x2b9bd9, 0x1f9b6b, 0xf26a1d]));
+    chestProp(this.p, 0.46, 0.46, 0.34, 0, 0.05, -0.3, pick([0x2b9bd9, 0x1f9b6b, 0xf26a1d]));
     resetPose(this.p);
     this.orient();
     this.sayCd = rand(4, 20);
@@ -521,7 +542,8 @@ function spawnExtras() {
     bx(g, 0.48, 0.05, 0.04, 0, 0.98, -0.22, W);
     return g;
   };
-  const seats = [[K.x + 1.6, K.z + 1.2, -2.2], [K.x + 2.2, K.z + 2.9, -1.4], [K.x - 0.2, K.z + 4.4, Math.PI + 0.3]];
+  const kx = 60.6, kz = 34; // the kiosk; chairs on the promenade in front of it, facing the boulevard
+  const seats = [[kx - 0.7, kz + 4.3, 1.35], [kx + 0.9, kz + 5.5, 1.85], [kx - 1.1, kz + 6.6, 2.2]];
   seats.forEach(([x, z, ry], i) => {
     chair(x, z, ry);
     const p = makePerson({ shirtless: i !== 1, chain: true, pants: 0xf3f1ec, cap: i === 2 ? 0x1b1b1b : null, skin: pick([0xd09a72, 0xb97f5a, 0x8d5a3b]), shoes: 0x1b1b1b });
@@ -529,7 +551,7 @@ function spawnExtras() {
     EXTRAS.push({ p, kind: 'sit', lines: LINES.kiosk, cd: rand(3, 15) });
   });
   { const p = makePerson({ shirtless: true, chain: true, pants: 0xf3f1ec, cap: 0x5a4a3a });
-    p.root.position.set(K.x + 0.6, SURF_H.sidewalk, K.z + 2.2); p.root.rotation.y = -2.4; scene.add(p.root);
+    p.root.position.set(kx + 0.2, SURF_H.sidewalk, kz + 3.7); p.root.rotation.y = 1.9; scene.add(p.root);
     EXTRAS.push({ p, kind: 'talk', lines: LINES.kiosk, cd: rand(5, 12) }); }
   for (let x = MARKET.x0 + 4.5; x < MARKET.x1 - 2; x += 9.2) {
     const p = makePerson({ shirt: pick(SHIRTS), cap: pick([0xe2463b, 0x2b5fd9, null]), belly: true });

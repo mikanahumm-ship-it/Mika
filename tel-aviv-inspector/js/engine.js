@@ -290,3 +290,22 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
 function seeded(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+
+/* ---------- post-processing: ambient occlusion, soft bloom, MSAA ---------- */
+const GFX = { composer: null, gtao: null, bokeh: null };
+function setupComposer(force) {
+  if ((LOW && !force) || !window.THREE_X || !THREE_X.EffectComposer) return;
+  const X = THREE_X, w = innerWidth, h = innerHeight, dpr = renderer.getPixelRatio();
+  const rt = new THREE.WebGLRenderTarget(w * dpr, h * dpr, { samples: 4, type: THREE.HalfFloatType });
+  const c = new X.EffectComposer(renderer, rt);
+  c.addPass(new X.RenderPass(scene, camera));
+  const gt = new X.GTAOPass(scene, camera, w, h);
+  gt.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.5, thickness: 1.5, scale: 1.2, samples: 12 });
+  gt.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+  gt.blendIntensity = 0.85;
+  c.addPass(gt);
+  c.addPass(new X.UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.5, 0.9));
+  c.addPass(new X.OutputPass());
+  GFX.composer = c; GFX.gtao = gt;
+}
+function renderFrame() { if (GFX.composer) GFX.composer.render(); else renderer.render(scene, camera); }

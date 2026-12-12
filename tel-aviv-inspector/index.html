@@ -378,15 +378,26 @@ body.boost #speedfx { opacity: 1; animation: whoosh .12s linear infinite; }
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/text.js"></script>
-<script src="js/world.js"></script>
-<script src="js/actors.js"></script>
-<script src="js/inspectors.js"></script>
-<script src="js/dialogue.js"></script>
-<script src="js/police.js"></script>
-<script src="js/legal.js"></script>
-<script src="js/game.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+window.THREE = Object.assign({}, T);
+window.THREE_X = { SkeletonUtils, mergeGeometries, EffectComposer, RenderPass, GTAOPass, UnrealBloomPass, OutputPass, BokehPass };
+window.ASSETS = {};
+const loader = new GLTFLoader();
+const models = ['worker', 'cat', 'shiba', 'sedan', 'suv', 'van', 'hatchback_sports', 'taxi', 'police_car', 'ambulance', 'delivery_van'];
+await Promise.all(models.map(async (n) => { try { ASSETS[n] = await loader.loadAsync('models/' + n + '.glb'); } catch (e) { console.warn('model failed', n, e); } }));
+for (const f of ['engine', 'text', 'world', 'actors', 'rig', 'inspectors', 'dialogue', 'police', 'legal', 'game'])
+  await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'js/' + f + '.js'; s.onload = res; s.onerror = rej; document.body.appendChild(s); });
+</script>
 </body>
 </html>
